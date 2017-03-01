@@ -180,7 +180,7 @@ example migration with an elasticsearch indices setup...
 
 ## USE -- autocomplete search example
 
-<?php
+    <?php
 
 	namespace App\Http\Controllers;
 
@@ -276,4 +276,80 @@ example migration with an elasticsearch indices setup...
 	    }
 	}
 
- ## USE -- importing data
+## USE -- importing data  -- scheduled
+
+you may setup a scheduled import in you /app/Console/Kernel.php schedule method...
+
+        $schedule->command('scout:import',['App\Article'])->daily(); //reindex daily so that the published flag gets set soon after the article is available
+
+## USE -- importing data -- seeder
+
+you may also want to import the data after seeding your database!!
+
+    <?php
+	use Illuminate\Database\Seeder;
+	use Illuminate\Support\Facades\Artisan;
+	class TagsTableSeeder extends Seeder
+	{
+	    /**
+	     * Run the database seeds.
+	     *
+	     * @return void
+	     */
+	    public function run()
+	    {
+	        DB::table('tags')->insert([['name' => 'php', 'slug' => 'php', 'created_at' => date('Y-m-d H:i:s')]]);
+	        DB::table('tags')->insert([['name' => 'mysql', 'slug' => 'mysql', 'created_at' => date('Y-m-d H:i:s')]]);
+	        DB::table('tags')->insert([['name' => 'javascript', 'slug' => 'javascript', 'created_at' => date('Y-m-d H:i:s')]]);
+	        DB::table('tags')->insert([['name' => 'd3', 'slug' => 'd3', 'created_at' => date('Y-m-d H:i:s')]]);
+	        DB::table('tags')->insert([['name' => 'elasticsearch', 'slug' => 'elasticsearch', 'created_at' => date('Y-m-d H:i:s')]]);
+	        DB::table('tags')->insert([['name' => 'laravel', 'slug' => 'laravel', 'created_at' => date('Y-m-d H:i:s')]]);
+	        DB::table('tags')->insert([['name' => 'eloquent', 'slug' => 'eloquent', 'created_at' => date('Y-m-d H:i:s')]]);
+	        DB::table('tags')->insert([['name' => 'data', 'slug' => 'data', 'created_at' => date('Y-m-d H:i:s')]]);
+	        DB::table('tags')->insert([['name' => 'analysis', 'slug' => 'analysis', 'created_at' => date('Y-m-d H:i:s')]]);
+	        DB::table('tags')->insert([['name' => 'visualization', 'slug' => 'visualization', 'created_at' => date('Y-m-d H:i:s')]]);
+	        DB::table('tags')->insert([['name' => 'info-graphic', 'slug' => 'info-graphic', 'created_at' => date('Y-m-d H:i:s')]]);
+	        if(strtolower(App::environment()) != 'production')
+	        {
+	            $tags = App\Tag::pluck('id', 'id');
+	            App\Article::all()->each(function ($item) use ($tags)
+	            {
+	                $item->tags()->attach($tags->random(rand(1, 4))->all());
+	            });
+	            Artisan::call('scout:import', ['model' => 'App\Article']);
+	        }
+	    }
+	}
+
+## USE -- model data
+
+in your model, in these cases "Article" model, you will want to make them Searchable
+
+    use Laravel\Scout\Searchable;
+
+and
+   
+    use Searchable;
+
+which will tell Scout to index the data on the fly when the object is saved to the database.
+
+## USE -- make relations indexed -- "eager" load the data and force it to reindex to elasticsearch with the searchable() method call...
+
+
+    /**
+     * @param ArticleRequest $request
+     * @param Article $article
+     * @return $this|\Illuminate\Http\RedirectResponse
+     */
+    public function store(ArticleRequest $request, Article $article)
+    {
+        if($article = Auth::user()->articles()->create($request->except('tag_list'))){
+            $article->tags()->attach($request->input('tag_list'));
+            $article->load('user');
+            $article->load('category');
+            $article->load('tags');
+            $article->searchable(); //so that scout indexes the relations
+            return redirect()->route('article.index')->with('info','Article Created');
+        }
+        return back()->withErrors(['Failed to Create Article']);
+    }
