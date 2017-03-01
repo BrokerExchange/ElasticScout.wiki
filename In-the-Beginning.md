@@ -337,6 +337,13 @@ which will tell Scout to index the data on the fly when the object is saved to t
 
 
     /**
+     * @var array
+     * this data will be eager loaded with the model so that the data can be indexed with the 
+     * previously mentioned Artisan::call('scout:import', ['model' => 'App\Article']);
+     */
+    protected $with = ['user','category','tags'];
+
+    /**
      * @param ArticleRequest $request
      * @param Article $article
      * @return $this|\Illuminate\Http\RedirectResponse
@@ -345,6 +352,7 @@ which will tell Scout to index the data on the fly when the object is saved to t
     {
         if($article = Auth::user()->articles()->create($request->except('tag_list'))){
             $article->tags()->attach($request->input('tag_list'));
+            // "eager" loading on a new object...
             $article->load('user');
             $article->load('category');
             $article->load('tags');
